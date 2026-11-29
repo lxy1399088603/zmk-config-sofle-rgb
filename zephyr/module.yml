@@ -1,0 +1,3 @@
+name: sofle-lxy-ysh-display
+build:
+  cmake: .
