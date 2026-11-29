@@ -27,13 +27,25 @@
 
 #define OLED_W 128
 #define OLED_H 32
+#define OLED_STRIDE (OLED_W / 8)
+#define PALETTE_SIZE 8
+#define PIXEL_DATA_SIZE (OLED_STRIDE * OLED_H)
 
-#define CBUF_SIZE \
-    LV_CANVAS_BUF_SIZE(OLED_W, OLED_H, LV_COLOR_FORMAT_GET_BPP(LV_COLOR_FORMAT_L8), \
-                       LV_DRAW_BUF_STRIDE_ALIGN)
+/* Native 1-bit monochrome LVGL v9 image buffer (I1): 8-byte palette + 512-byte bitmap */
+static uint8_t img_buf[PALETTE_SIZE + PIXEL_DATA_SIZE];
+static const lv_image_dsc_t screen_img_dsc = {
+    .header = {
+        .magic = LV_IMAGE_HEADER_MAGIC,
+        .cf = LV_COLOR_FORMAT_I1,
+        .w = OLED_W,
+        .h = OLED_H,
+        .stride = OLED_STRIDE,
+    },
+    .data_size = sizeof(img_buf),
+    .data = img_buf,
+};
 
-static uint8_t cbuf[CBUF_SIZE];
-static lv_obj_t *canvas_obj = NULL;
+static lv_obj_t *img_obj = NULL;
 static atomic_t blink_trigger = ATOMIC_INIT(0);
 static int blink_ticks = 0;
 
@@ -67,14 +79,20 @@ static int blink_pos_listener(const zmk_event_t *eh) {
 ZMK_LISTENER(lxy_ysh_blink, blink_pos_listener);
 ZMK_SUBSCRIPTION(lxy_ysh_blink, zmk_position_state_changed);
 
-/* Map vertical (vx: 0..31, vy: 0..127) -> physical SSD1306 landscape (128x32) */
+/* Map vertical (vx: 0..31, vy: 0..127) -> physical SSD1306 landscape (128x32) 1-bit I1 buffer */
 static inline void set_vpx(int vx, int vy, bool on) {
     if (vx < 0 || vx >= 32 || vy < 0 || vy >= 128) {
         return;
     }
     int nx = 127 - vy;
     int ny = vx;
-    lv_canvas_set_px(canvas_obj, nx, ny, on ? lv_color_white() : lv_color_black(), LV_OPA_COVER);
+    int idx = PALETTE_SIZE + ny * OLED_STRIDE + (nx >> 3);
+    uint8_t mask = (uint8_t)(0x80u >> (nx & 7));
+    if (on) {
+        img_buf[idx] |= mask;
+    } else {
+        img_buf[idx] &= (uint8_t)~mask;
+    }
 }
 
 static void draw_rect(int x, int y, int w, int h, bool fill, bool on) {
@@ -402,11 +420,11 @@ static const char *const art_girl_blink[43] = {
 #endif
 
 static void render_screen(const struct ui_snapshot *st) {
-    if (canvas_obj == NULL) {
+    if (img_obj == NULL) {
         return;
     }
 
-    lv_canvas_fill_bg(canvas_obj, lv_color_black(), LV_OPA_COVER);
+    memset(img_buf + PALETTE_SIZE, 0x00, PIXEL_DATA_SIZE);
 
     /* Top & bottom sleek frame bars */
     draw_rect(0, 0, 32, 1, true, true);
@@ -500,7 +518,7 @@ static void render_screen(const struct ui_snapshot *st) {
     draw_rows(26, 114, icon_heart, 4);
 #endif
 
-    lv_obj_invalidate(canvas_obj);
+    lv_obj_invalidate(img_obj);
 }
 
 static void ui_tick_cb(lv_timer_t *timer) {
@@ -547,10 +565,17 @@ static void ui_tick_cb(lv_timer_t *timer) {
 
 lv_obj_t *zmk_display_status_screen(void) {
     lv_obj_t *screen = lv_obj_create(NULL);
+    lv_obj_set_style_bg_color(screen, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
 
-    canvas_obj = lv_canvas_create(screen);
-    lv_canvas_set_buffer(canvas_obj, cbuf, OLED_W, OLED_H, LV_COLOR_FORMAT_L8);
-    lv_obj_align(canvas_obj, LV_ALIGN_TOP_LEFT, 0, 0);
+    /* I1 palette: index 0 = black (OFF), index 1 = white (ON) in BGRA32 */
+    img_buf[0] = 0x00; img_buf[1] = 0x00; img_buf[2] = 0x00; img_buf[3] = 0xFF;
+    img_buf[4] = 0xFF; img_buf[5] = 0xFF; img_buf[6] = 0xFF; img_buf[7] = 0xFF;
+    memset(img_buf + PALETTE_SIZE, 0x00, PIXEL_DATA_SIZE);
+
+    img_obj = lv_image_create(screen);
+    lv_image_set_src(img_obj, &screen_img_dsc);
+    lv_obj_align(img_obj, LV_ALIGN_TOP_LEFT, 0, 0);
 
     memset(&prev_state, 0, sizeof(prev_state));
     lv_timer_create(ui_tick_cb, 80, NULL);
