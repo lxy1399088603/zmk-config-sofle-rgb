@@ -530,7 +530,7 @@ static void ui_tick_cb(lv_timer_t *timer) {
     } else {
         cur.batt_bars = 0;
     }
-    cur.is_usb = (zmk_endpoints_selected().transport == ZMK_TRANSPORT_USB);
+    cur.is_usb = (zmk_endpoint_get_selected().transport == ZMK_TRANSPORT_USB);
     cur.bt_prof = zmk_ble_active_profile_index();
     cur.bt_conn = zmk_ble_active_profile_is_connected();
     cur.bt_open = zmk_ble_active_profile_is_open();
