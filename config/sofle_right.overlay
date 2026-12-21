@@ -27,8 +27,8 @@
         reg = <0>;
         spi-max-frequency = <4000000>;
 
-        /* 单边 29 颗 SK6812 MINI-E 按键灯（J4=BL, J6=BYP） */
-        chain-length = <29>;
+        /* 单边 35 颗 RGB：6 颗 3535 底灯 (D31..D36) + 29 颗 SK6812 MINI-E 按键灯（J4=UND&BL, J5=ENA, J6=BYP） */
+        chain-length = <35>;
         spi-one-frame = <0x70>;
         spi-zero-frame = <0x40>;
         color-mapping = <LED_COLOR_ID_GREEN
