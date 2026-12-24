@@ -2,9 +2,12 @@
 include:
   - board: nice_nano//zmk
     shield: sofle_left
+    artifact-name: sofle_v2_left
     snippet: studio-rpc-usb-uart
     cmake-args: -DCONFIG_ZMK_STUDIO=y
   - board: nice_nano//zmk
     shield: sofle_right
+    artifact-name: sofle_v2_right
   - board: nice_nano//zmk
     shield: settings_reset
+    artifact-name: sofle_v2_settings_reset
