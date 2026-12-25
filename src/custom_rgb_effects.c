@@ -836,6 +836,20 @@ ZMK_SUBSCRIPTION(custom_rgb_act, zmk_activity_state_changed);
 
 /* ======================== PUBLIC ZMK RGB API (DROP-IN) ======================== */
 
+const char *custom_rgb_get_effect_short_name(void) {
+    if (!state.on) {
+        return "OFF";
+    }
+    switch (state.current_effect) {
+    case FX_TWIN_AURORA_REACTIVE: return "AURA";
+    case FX_RIPPLE_WAVE:          return "WAVE";
+    case FX_TAIJI_MONO:           return "INK";
+    case FX_TWIN_STARFIELD:       return "STAR";
+    case FX_AURORA_RAINBOW:       return "RAIN";
+    default:                      return "RGB";
+    }
+}
+
 int zmk_rgb_underglow_get_state(bool *on_off) {
     if (!led_strip) return -ENODEV;
     *on_off = state.on;
