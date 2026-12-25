@@ -1,11 +1,14 @@
 /*
  * Sofle V2 Extensible Split-Screen & Per-Key RGB Game Engine (BLE Global Bus Sync)
  *
- * 4 Built-in 2-Player Split Games (Key '1'..'4', LOWER+G enter, ESC exit):
+ * 7 Built-in 2-Player Split Games (Key '1'..'7', LOWER+G enter, ESC exit):
  *   - Game 1 ('1'): Split Dice (5D Liar's Dice w/ Cup Hide+Open, 2D Battle, 1D Duel)
  *   - Game 2 ('2'): Western Quick-Draw Duel (hardware ms reaction timer + RGB white flash)
  *   - Game 3 ('3'): Pass the Bomb (random key defuse + escalating red RGB strobe)
- *   - Game 4 ('4'): Full-Key RGB Minefield (23 lit keys/side, 1..3 hidden mines/side!)
+ *   - Game 4 ('4'): Full-Key RGB Minefield (23 lit keys/side, 1..3 hidden mines/side)
+ *   - Game 5 ('5'): Full-Key RGB Whack-a-Mole (30s 23-key frantic battle)
+ *   - Game 6 ('6'): RGB Simon Says Memory Master (mirror 3x3 colorful sequence duel)
+ *   - Game 7 ('7'): Blind Stopwatch Duel (5.00s/7.77s/10.00s blind count, 0.01s accuracy)
  */
 
 #pragma once
@@ -21,7 +24,10 @@ enum split_game_id {
     GAME_DUEL  = 1,
     GAME_BOMB  = 2,
     GAME_MINE  = 3,
-    GAME_COUNT = 4
+    GAME_MOLE  = 4,
+    GAME_SIMON = 5,
+    GAME_TIME  = 6,
+    GAME_COUNT = 7
 };
 
 typedef void (*game_set_px_fn)(int x, int y, bool on);
