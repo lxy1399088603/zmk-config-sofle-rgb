@@ -45,6 +45,10 @@
 #include <zmk/events/position_state_changed.h>
 #include <zmk/workqueue.h>
 
+#if IS_ENABLED(CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM)
+#include "custom_split_games.h"
+#endif
+
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #include <zmk/keymap.h>
 #define IS_LEFT_BLACK_HALF 1
@@ -675,6 +679,18 @@ static void custom_rgb_tick(struct k_work *work) {
         return;
     }
 
+#if IS_ENABLED(CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM)
+    if (custom_games_needs_rgb()) {
+        uint8_t game_mv = master_val(MAX(state.color.b, (uint8_t)CUSTOM_BRT_START));
+        if (custom_games_override_rgb(pixels, game_mv, anim_tick)) {
+            cleared_while_off = false;
+            led_strip_update_rgb(led_strip, pixels, NUM_LEDS);
+            anim_tick++;
+            return;
+        }
+    }
+#endif
+
     /* Handle OFF or fully faded idle sleep */
     if (!state.on) {
         if (!cleared_while_off) {
@@ -763,6 +779,12 @@ K_WORK_DEFINE(custom_rgb_tick_work, custom_rgb_tick);
 
 static void custom_rgb_timer_handler(struct k_timer *timer) {
     ARG_UNUSED(timer);
+#if IS_ENABLED(CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM)
+    if (custom_games_needs_rgb()) {
+        k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &custom_rgb_tick_work);
+        return;
+    }
+#endif
     if (!state.on && cleared_while_off) {
         return;
     }
@@ -835,6 +857,10 @@ ZMK_LISTENER(custom_rgb_act, custom_rgb_activity_listener);
 ZMK_SUBSCRIPTION(custom_rgb_act, zmk_activity_state_changed);
 
 /* ======================== PUBLIC ZMK RGB API (DROP-IN) ======================== */
+
+int8_t custom_rgb_pos_to_led(uint32_t pos) {
+    return pos_to_led(pos);
+}
 
 void custom_rgb_trigger_celebration(uint16_t hue) {
     if (!led_strip || !state.on) {

@@ -1,4 +1,5 @@
 #include <dt-bindings/led/led.h>
+#include <dt-bindings/i2c/i2c.h>
 
 &pinctrl {
     spi3_default: spi3_default {
@@ -45,4 +46,9 @@
 
 &right_encoder {
     status = "okay";
+};
+
+/* Boost 0.91" SSD1306 OLED I2C bus to 400kHz Fast Mode (4x snappier refresh!) */
+&pro_micro_i2c {
+    clock-frequency = <I2C_BITRATE_FAST>;
 };
