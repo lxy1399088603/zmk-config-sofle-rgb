@@ -88,9 +88,20 @@ static void bus_tx_work_handler(struct k_work *work) {
         return;
     }
 
-    while (bus_q_tail != bus_q_head) {
-        struct bus_msg m = bus_q[bus_q_tail];
-        bus_q_tail = (uint8_t)((bus_q_tail + 1u) % BUS_Q_SIZE);
+    for (int budget = 0; budget < BUS_Q_SIZE; budget++) {
+        struct bus_msg m;
+        bool has_msg = false;
+        unsigned int key = irq_lock();
+        if (bus_q_tail != bus_q_head) {
+            m = bus_q[bus_q_tail];
+            bus_q_tail = (uint8_t)((bus_q_tail + 1u) % BUS_Q_SIZE);
+            has_msg = true;
+        }
+        irq_unlock(key);
+
+        if (!has_msg) {
+            break;
+        }
 
         struct zmk_behavior_binding binding = {
             .behavior_dev = dev_name,
@@ -112,6 +123,7 @@ static void bus_tx_work_handler(struct k_work *work) {
 K_WORK_DEFINE(game_bus_tx_work, bus_tx_work_handler);
 
 static void bus_broadcast(uint8_t cmd, uint32_t payload) {
+    unsigned int key = irq_lock();
     uint8_t next = (uint8_t)((bus_q_head + 1u) % BUS_Q_SIZE);
     if (next == bus_q_tail) {
         bus_q_tail = (uint8_t)((bus_q_tail + 1u) % BUS_Q_SIZE);
@@ -119,6 +131,7 @@ static void bus_broadcast(uint8_t cmd, uint32_t payload) {
     bus_q[bus_q_head].cmd = cmd;
     bus_q[bus_q_head].payload = payload;
     bus_q_head = next;
+    irq_unlock(key);
     k_work_submit(&game_bus_tx_work);
 }
 #endif
@@ -1135,13 +1148,16 @@ static int mine_find_idx(const uint8_t arr[MINE_KEY_COUNT], uint32_t pos) {
 static uint32_t mine_plant_random(uint8_t count) {
     uint32_t mask = 0;
     uint8_t planted = 0;
-    while (planted < count) {
+    for (int tries = 0; tries < 64 && planted < count; tries++) {
         uint8_t idx = (uint8_t)(game_rand() % MINE_KEY_COUNT);
         uint32_t bit = (1u << idx);
         if ((mask & bit) == 0) {
             mask |= bit;
             planted++;
         }
+    }
+    if (mask == 0) {
+        mask = 1u;
     }
     return mask;
 }
