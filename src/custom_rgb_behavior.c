@@ -14,7 +14,22 @@
 #include <zmk/rgb_underglow.h>
 #include <zmk/keymap.h>
 
+#if IS_ENABLED(CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM)
+#include "custom_split_games.h"
+#endif
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
+
+static const char *global_bus_dev_name = NULL;
+
+const char *custom_global_bus_dev_name(void) {
+    return global_bus_dev_name;
+}
+
+static int custom_rgb_behavior_init(const struct device *dev) {
+    global_bus_dev_name = dev->name;
+    return 0;
+}
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 
@@ -118,6 +133,13 @@ static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
                                      struct zmk_behavior_binding_event event) {
     ARG_UNUSED(event);
 
+#if IS_ENABLED(CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM)
+    if ((binding->param1 & 0xFF00u) == GAME_BUS_CMD_BASE) {
+        custom_games_on_bus_packet((uint8_t)(binding->param1 & 0xFFu), binding->param2);
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
+#endif
+
     switch (binding->param1) {
     case RGB_TOG_CMD: return zmk_rgb_underglow_toggle();
     case RGB_ON_CMD:  return zmk_rgb_underglow_on();
@@ -162,7 +184,7 @@ static const struct behavior_driver_api custom_rgb_behavior_driver_api = {
 #endif
 };
 
-BEHAVIOR_DT_INST_DEFINE(0, NULL, NULL, NULL, NULL, POST_KERNEL,
+BEHAVIOR_DT_INST_DEFINE(0, custom_rgb_behavior_init, NULL, NULL, NULL, POST_KERNEL,
                         CONFIG_KERNEL_INIT_PRIORITY_DEFAULT,
                         &custom_rgb_behavior_driver_api);
 

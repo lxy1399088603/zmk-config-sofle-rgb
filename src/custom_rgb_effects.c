@@ -744,9 +744,9 @@ static void custom_rgb_tick(struct k_work *work) {
     }
 
 #if IS_LEFT_BLACK_HALF
-    /* Subtle Layer Indicator Tint on Central (LOWER = Warm Gold, RAISE = Emerald, ADJUST = Violet) */
+    /* Subtle Layer Indicator Tint on Central (LOWER = Warm Gold, RAISE = Emerald, ADJUST = Violet; GAME keeps pure RGB) */
     uint8_t layer = zmk_keymap_highest_layer_active();
-    if (layer > 0) {
+    if (layer > 0 && layer < 4) {
         uint16_t lh = (layer == 1) ? 40 : ((layer == 2) ? 145 : 285);
         struct led_rgb tint = hsv_to_rgb8(lh, 92, mv);
         for (int i = 0; i < NUM_LEDS; i++) {
@@ -835,6 +835,18 @@ ZMK_LISTENER(custom_rgb_act, custom_rgb_activity_listener);
 ZMK_SUBSCRIPTION(custom_rgb_act, zmk_activity_state_changed);
 
 /* ======================== PUBLIC ZMK RGB API (DROP-IN) ======================== */
+
+void custom_rgb_trigger_celebration(uint16_t hue) {
+    if (!led_strip || !state.on) {
+        return;
+    }
+    is_idle_sleep = false;
+    cleared_while_off = false;
+    spawn_ripple(60, 45, hue % 360u);
+    spawn_ripple(IS_LEFT_BLACK_HALF ? 95 : 25, 25, (hue + 40u) % 360u);
+    spawn_ripple(IS_LEFT_BLACK_HALF ? 25 : 95, 72, (hue + 320u) % 360u);
+    k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &custom_rgb_tick_work);
+}
 
 const char *custom_rgb_get_effect_short_name(void) {
     if (!state.on) {

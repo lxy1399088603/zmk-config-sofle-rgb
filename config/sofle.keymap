@@ -14,6 +14,7 @@
 #define LOWER 1
 #define RAISE 2
 #define ADJUST 3
+#define GAME 4
 
 / {
     conditional_layers {
@@ -45,7 +46,7 @@
             bindings = <
 &studio_unlock &kp F1          &kp F2          &kp F3          &kp F4          &kp F5                    &kp F6     &kp F7       &kp F8       &kp F9       &kp F10      &kp F11
 &trans         &kp HOME        &kp UP          &kp END         &kp PG_UP       &out OUT_TOG              &kp PSCRN  &kp INS      &kp LC(Z)    &kp LC(C)    &kp LC(V)    &kp F12
-&trans         &kp LEFT        &kp DOWN        &kp RIGHT       &kp PG_DN       &kp CLCK                  &bt BT_CLR &bt BT_SEL 0 &bt BT_SEL 1 &bt BT_SEL 2 &bt BT_SEL 3 &bt BT_SEL 4
+&kp CLCK       &kp LEFT        &kp DOWN        &kp RIGHT       &kp PG_DN       &tog GAME                 &bt BT_CLR &bt BT_SEL 0 &bt BT_SEL 1 &bt BT_SEL 2 &bt BT_SEL 3 &bt BT_SEL 4
 &trans         &rgb_ug RGB_TOG &rgb_ug RGB_EFF &rgb_ug RGB_HUI &rgb_ug RGB_BRD &rgb_ug RGB_BRI &trans &trans &trans &trans       &trans       &trans       &trans       &trans
                                &trans          &trans          &trans          &trans          &trans    &trans     &kp DEL      &trans       &trans       &trans
             >;
@@ -74,6 +75,18 @@
 &trans          &rgb_ug RGB_BRD  &rgb_ug RGB_BRI &trans          &trans          &trans            &trans       &trans &trans &trans &trans &trans
 &trans          &trans           &trans          &trans          &trans          &rgb_ug RGB_TOG &trans &trans &trans &trans &trans &trans &trans &trans
                                  &trans          &trans          &trans          &trans          &trans        &trans &trans &trans &trans &trans
+            >;
+        };
+
+        /* 模式三：双屏互动游戏层（LOWER + G 进入，ESC 秒退；其余按键全部屏蔽，绝不向电脑乱打字！） */
+        game_layer {
+            display-name = "GAME";
+            bindings = <
+&tog GAME &none &none &none &none &none                     &none &none &none &none &none &none
+&none     &none &none &none &none &none                     &none &none &none &none &none &none
+&none     &none &none &none &none &none                     &none &none &none &none &none &none
+&none     &none &none &none &none &none &none &none         &none &none &none &none &none &none
+                &none &none &none &none &none               &none &none &none &none &none
             >;
         };
     };

@@ -17,6 +17,7 @@
 #include <zmk/display.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/position_state_changed.h>
+#include "custom_split_games.h"
 
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #include <zmk/ble.h>
@@ -55,6 +56,7 @@ static const lv_image_dsc_t screen_img_dsc = {
 static lv_obj_t *img_obj = NULL;
 static atomic_t blink_trigger = ATOMIC_INIT(0);
 static int blink_ticks = 0;
+static bool was_in_game = false;
 
 /* Track last rendered state to avoid unnecessary redraws */
 struct ui_snapshot {
@@ -75,11 +77,14 @@ struct ui_snapshot {
 
 static struct ui_snapshot prev_state = {0};
 
-/* Keypress listener on BOTH halves: trigger blink whenever a key is pressed */
+/* Keypress listener on BOTH halves: trigger blink + feed Split Game Engine */
 static int blink_pos_listener(const zmk_event_t *eh) {
     const struct zmk_position_state_changed *ev = as_zmk_position_state_changed(eh);
-    if (ev != NULL && ev->state) {
-        atomic_set(&blink_trigger, 1);
+    if (ev != NULL) {
+        if (ev->state) {
+            atomic_set(&blink_trigger, 1);
+        }
+        custom_games_on_key(ev->position, ev->state);
     }
     return ZMK_EV_EVENT_BUBBLE;
 }
@@ -629,8 +634,28 @@ static void render_screen(const struct ui_snapshot *st) {
 static void ui_tick_cb(lv_timer_t *timer) {
     ARG_UNUSED(timer);
 
+#if IS_LEFT_CENTRAL
+    bool want_game = (zmk_keymap_highest_layer_active() == 4);
+    custom_games_set_active(want_game);
+#endif
+
+    if (custom_games_is_active()) {
+        if (custom_games_tick() || !was_in_game) {
+            was_in_game = true;
+            memset(img_buf + PALETTE_SIZE, 0x00, PIXEL_DATA_SIZE);
+            custom_games_render(set_vpx);
+            lv_obj_invalidate(img_obj);
+        }
+        return;
+    }
+
+    if (was_in_game) {
+        was_in_game = false;
+        memset(&prev_state, 0, sizeof(prev_state));
+    }
+
     if (atomic_cas(&blink_trigger, 1, 0)) {
-        blink_ticks = 2; /* ~160ms blink */
+        blink_ticks = 3; /* ~150ms blink at 50ms tick */
     }
 
     struct ui_snapshot cur = {0};
@@ -679,7 +704,8 @@ lv_obj_t *zmk_display_status_screen(void) {
     lv_obj_align(img_obj, LV_ALIGN_TOP_LEFT, 0, 0);
 
     memset(&prev_state, 0, sizeof(prev_state));
-    lv_timer_create(ui_tick_cb, 80, NULL);
+    was_in_game = false;
+    lv_timer_create(ui_tick_cb, 50, NULL);
     ui_tick_cb(NULL);
 
     return screen;
